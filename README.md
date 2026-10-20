@@ -35,6 +35,7 @@ Supported platforms:
 - iOS / iPadOS
 - PS Vita
 - Nintendo Switch
+- Nintendo Wii U
 - Android
 - Any compatible browser (Emscripten)
 
