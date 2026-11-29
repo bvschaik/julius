@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 apply plugin: 'com.github.triplet.play'
 
-task getVersion {
+tasks.register('getVersion') {
     def cmakeFile = rootProject.file("../CMakeLists.txt").text
     def versionMajor = (cmakeFile =~ /set\(PROJECT_VERSION_MAJOR (\d+)\)/)[0][1].toInteger()
     def versionMinor = (cmakeFile =~ /set\(PROJECT_VERSION_MINOR (\d+)\)/)[0][1].toInteger()
@@ -65,13 +65,13 @@ task getVersion {
 }
 
 android {
-    compileSdk 36
+    compileSdk = 37
     ndkVersion "28.1.13356709"
 
     defaultConfig {
         applicationId "com.github.bvschaik.julius"
         minSdkVersion 21
-        targetSdkVersion 36
+        targetSdkVersion 37
 
         versionName getVersion.versionName
         versionCode getVersion.versionCode
@@ -110,7 +110,7 @@ android {
         }
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
     }
