@@ -1,0 +1,64 @@
+def cmakeFile = rootProject.file("../CMakeLists.txt").text
+def versionMajor = (cmakeFile =~ /set\(PROJECT_VERSION_MAJOR (\d+)\)/)[0][1].toInteger()
+def versionMinor = (cmakeFile =~ /set\(PROJECT_VERSION_MINOR (\d+)\)/)[0][1].toInteger()
+def versionPatch = (cmakeFile =~ /set\(PROJECT_VERSION_PATCH (\d+)\)/)[0][1].toInteger()
+def isRelease = (cmakeFile =~ /set\(IS_RELEASE_VERSION ([A-Z]+)\)/)[0][1].toBoolean()
+
+def versionTweak = 0
+def versionDetail
+if (isRelease) {
+    versionDetail = ""
+} else {
+    try {
+        def gitDirectory = rootProject.projectDir.parentFile
+        def gitOutput = { List<String> arguments ->
+            providers.exec {
+                commandLine(["git"] + arguments)
+                workingDir = gitDirectory
+                ignoreExitValue = true
+            }
+        }
+
+        def tweak = gitOutput(["rev-list", "--count", "HEAD", "^tags/v${versionMajor}.${versionMinor}.${versionPatch}"])
+        def tweakResult = tweak.result.get().exitValue
+        versionTweak = tweak.standardOutput.asText.get().trim().toInteger()
+
+        def lastCommit = gitOutput(["rev-parse", "--short", "--verify", "HEAD"])
+        def lastCommitResult = lastCommit.result.get().exitValue
+        def versionCommit = lastCommit.standardOutput.asText.get().trim()
+
+        def dirtyCheck = gitOutput(["diff-index", "--quiet", "HEAD", "--"])
+        def isDirty = dirtyCheck.result.get().exitValue
+
+        versionDetail = ""
+        if (tweakResult == 0) {
+            versionDetail += ".$versionTweak"
+        }
+        if (lastCommitResult == 0) {
+            versionDetail += "-$versionCommit"
+        }
+        if (isDirty) {
+            versionDetail += "-dirty"
+        }
+    } catch (ignored) {
+        ignored.printStackTrace()
+        println(ignored)
+        versionDetail = " unknown development version"
+    }
+}
+
+def versionNumber = "${versionMajor}.${versionMinor}.${versionPatch}"
+def version = [
+    code: versionMajor * 10000000 + versionMinor * 100000 + versionPatch * 1000 + versionTweak,
+    name: versionNumber + versionDetail,
+]
+ext.juliusVersion = version
+
+tasks.register("getVersion") {
+    group = "help"
+    description = "Prints the app version derived from CMake and Git."
+    doLast {
+        println "versionCode=${version.code}"
+        println "versionName=${version.name}"
+    }
+}

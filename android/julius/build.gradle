@@ -1,68 +1,7 @@
 apply plugin: 'com.android.application'
 apply plugin: 'com.github.triplet.play'
 
-tasks.register('getVersion') {
-    def cmakeFile = rootProject.file("../CMakeLists.txt").text
-    def versionMajor = (cmakeFile =~ /set\(PROJECT_VERSION_MAJOR (\d+)\)/)[0][1].toInteger()
-    def versionMinor = (cmakeFile =~ /set\(PROJECT_VERSION_MINOR (\d+)\)/)[0][1].toInteger()
-    def versionPatch = (cmakeFile =~ /set\(PROJECT_VERSION_PATCH (\d+)\)/)[0][1].toInteger()
-    def isRelease = (cmakeFile =~ /set\(IS_RELEASE_VERSION ([A-Z]+)\)/)[0][1].toBoolean()
-
-    def versionTweak = 0
-    def versionDetail
-    if (isRelease) {
-        versionDetail = ""
-    } else {
-        try {
-            def stdout = new ByteArrayOutputStream()
-            def stderr = new ByteArrayOutputStream()
-
-            def tweakResult = exec {
-                commandLine "git", "rev-list", "--count", "HEAD", "^tags/v${versionMajor}.${versionMinor}.${versionPatch}"
-                workingDir = "../.."
-                standardOutput = stdout
-                errorOutput = stderr
-                ignoreExitValue = true
-            }.exitValue
-
-            versionTweak = stdout.toString().trim().toInteger()
-            stdout.reset()
-
-            def lastCommitResult = exec {
-                commandLine "git", "rev-parse", "--short", "--verify", "HEAD"
-                workingDir "../.."
-                standardOutput = stdout
-                errorOutput = stderr
-                ignoreExitValue = true
-            }.exitValue
-            def versionCommit = stdout.toString().trim()
-
-            def isDirty = exec {
-                commandLine "git", "diff-index", "--quiet", "HEAD", "--"
-                workingDir "../.."
-                ignoreExitValue = true
-            }.exitValue
-
-            versionDetail = ""
-            if (tweakResult == 0) {
-                versionDetail += ".$versionTweak"
-            }
-            if (lastCommitResult == 0) {
-                versionDetail += "-$versionCommit"
-            }
-            if (isDirty) {
-                versionDetail += "-dirty"
-            }
-        } catch (ignored) {
-            versionDetail = " unknown development version"
-        }
-    }
-
-    def versionNumber = "${versionMajor}.${versionMinor}.${versionPatch}"
-
-    ext.versionCode = versionMajor * 10000000 + versionMinor * 100000 + versionPatch * 1000 + versionTweak
-    ext.versionName = versionNumber + versionDetail
-}
+apply from: "version.gradle"
 
 android {
     compileSdk = 37
@@ -73,8 +12,8 @@ android {
         minSdkVersion 21
         targetSdkVersion 37
 
-        versionName getVersion.versionName
-        versionCode getVersion.versionCode
+        versionName = project.ext.juliusVersion.name
+        versionCode = project.ext.juliusVersion.code
 
         externalNativeBuild {
             cmake {
