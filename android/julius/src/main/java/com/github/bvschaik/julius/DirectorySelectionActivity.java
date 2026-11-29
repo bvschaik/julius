@@ -52,6 +52,7 @@ public class DirectorySelectionActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenOrientationPolicy.apply(this);
 
         setContentView(R.layout.activity_directory_selection);
 
