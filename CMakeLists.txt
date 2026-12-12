@@ -166,7 +166,7 @@ if (NINTENDO_SWITCH)
 endif()
 
 configure_file(${PROJECT_SOURCE_DIR}/gen/version.c.in ${PROJECT_SOURCE_DIR}/src/platform/version.c)
-configure_file(${PROJECT_SOURCE_DIR}/gen/version.rc.in ${PROJECT_SOURCE_DIR}/res/version.rc)
+configure_file(${PROJECT_SOURCE_DIR}/gen/version.rc.in ${PROJECT_SOURCE_DIR}/res/windows/version.rc)
 configure_file(${PROJECT_SOURCE_DIR}/gen/version.txt.in ${PROJECT_SOURCE_DIR}/res/version.txt)
 
 if(${TARGET_PLATFORM} STREQUAL "emscripten")
@@ -653,7 +653,7 @@ set(SOURCE_FILES
     ${EDITOR_FILES}
     ${TRANSLATION_FILES}
     ${TINYFD_FILES}
-    ${PROJECT_SOURCE_DIR}/res/julius.rc
+    ${PROJECT_SOURCE_DIR}/res/windows/julius.rc
     ${MACOSX_FILES}
     ${IOS_FILES}
     ${EMSCRIPTEN_FILES}
