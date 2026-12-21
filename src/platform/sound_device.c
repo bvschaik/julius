@@ -12,10 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef __vita__
-#include <psp2/io/fcntl.h>
-#endif
-
 #define AUDIO_RATE 22050
 #define AUDIO_FORMAT AUDIO_S16
 #define AUDIO_CHANNELS 2
@@ -192,15 +188,16 @@ static void load_music_for_vita(const char *filename)
         vita_music_data.buffer = 0;
     }
     strncpy(vita_music_data.filename, filename, FILE_NAME_MAX - 1);
-    SceUID fd = sceIoOpen(filename, SCE_O_RDONLY, 0777);
-    if (fd < 0) {
+    FILE* fp = platform_file_manager_open_file(filename, "rb");
+    if (!fp) {
         return;
     }
-    vita_music_data.size = sceIoLseek(fd, 0, SCE_SEEK_END);
-    sceIoLseek(fd, 0, SCE_SEEK_SET);
+    fseek(fp, 0, SEEK_END);
+    vita_music_data.size = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
     vita_music_data.buffer = malloc(sizeof(char) * vita_music_data.size);
-    sceIoRead(fd, vita_music_data.buffer, vita_music_data.size);
-    sceIoClose(fd);
+    fread(vita_music_data.buffer, 1, vita_music_data.size, fp);
+    fclose(fp);
 }
 #endif
 
