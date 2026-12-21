@@ -2,6 +2,7 @@
 #include "core/log.h"
 #include "sound/device.h"
 #include "game/settings.h"
+#include "platform/file_manager.h"
 #include "platform/platform.h"
 #include "platform/vita/vita.h"
 
@@ -126,7 +127,7 @@ static Mix_Chunk *load_chunk(const char *filename)
 {
     if (filename[0]) {
 #if defined(__vita__) || defined(__ANDROID__)
-        FILE *fp = file_open(filename, "rb");
+        FILE *fp = platform_file_manager_open_file(filename, "rb");
         if (!fp) {
             return NULL;
         }
@@ -218,7 +219,7 @@ int sound_device_play_music(const char *filename, int volume_pct)
         SDL_RWops *sdl_music = SDL_RWFromMem(vita_music_data.buffer, vita_music_data.size);
         data.music = Mix_LoadMUSType_RW(sdl_music, file_has_extension(filename, "mp3") ? MUS_MP3 : MUS_WAV, SDL_TRUE);
 #elif defined(__ANDROID__)
-        FILE *fp = file_open(filename, "rb");
+        FILE *fp = platform_file_manager_open_file(filename, "rb");
         if (!fp) {
             return 0;
         }
