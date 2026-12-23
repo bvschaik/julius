@@ -151,6 +151,10 @@ int image_init(void)
         free(data.empire_data);
         free(data.enemy_data);
         free(data.tmp_data);
+        data.main_data = 0;
+        data.empire_data = 0;
+        data.enemy_data = 0;
+        data.tmp_data = 0;
         return 0;
     }
     return 1;
@@ -350,8 +354,7 @@ static int alloc_font_memory(int font_entries, int font_data_size)
     data.font = (image*) malloc(font_entries * sizeof(image));
     data.font_data = (color_t *) malloc(font_data_size);
     if (!data.font || !data.font_data) {
-        free(data.font);
-        free(data.font_data);
+        free_font_memory();
         return 0;
     }
     memset(data.font, 0, font_entries * sizeof(image));

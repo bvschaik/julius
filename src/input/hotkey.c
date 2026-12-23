@@ -327,6 +327,8 @@ static int allocate_mapping_memory(int total_definitions, int total_arrows)
     if (!data.definitions || !data.arrows) {
         free(data.definitions);
         free(data.arrows);
+        data.definitions = 0;
+        data.arrows = 0;
         return 0;
     }
     return 1;
