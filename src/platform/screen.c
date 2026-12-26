@@ -9,6 +9,7 @@
 #include "input/cursor.h"
 #include "platform/android/android.h"
 #include "platform/cursor.h"
+#include "platform/ios/ios.h"
 #include "platform/switch/switch.h"
 #include "platform/vita/vita.h"
 
@@ -159,6 +160,10 @@ int platform_screen_create(const char *title, int display_scale_percentage, int 
         return 0;
     }
 
+#ifdef __IPHONEOS__
+    ios_attach_window_to_scene(SDL.window);
+#endif
+
     if (system_is_fullscreen_only()) {
         SDL_GetWindowSize(SDL.window, &width, &height);
     }
@@ -251,7 +256,7 @@ int system_scale_display(int display_scale_percentage)
 
 int system_can_scale_display(int *min_scale, int *max_scale)
 {
-#ifndef __ANDROID__
+#if !defined(__ANDROID__) && !defined(__IPHONEOS__)
     if (system_is_fullscreen_only()) {
         return 0;
     }
@@ -477,7 +482,7 @@ void system_set_mouse_position(int *x, int *y)
 
 int system_is_fullscreen_only(void)
 {
-#if defined(__ANDROID__) || defined(__SWITCH__) || defined(__vita__)
+#if defined(__ANDROID__) || defined(__SWITCH__) || defined(__vita__) || defined(__IPHONEOS__)
     return 1;
 #else
     return 0;

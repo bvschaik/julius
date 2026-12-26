@@ -33,6 +33,8 @@ endif()
 if(${TARGET_PLATFORM} STREQUAL "ios")
 
     set(CMAKE_SYSTEM_NAME "iOS")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "16.0" CACHE STRING "Minimum iOS deployment version" FORCE)
+    set(CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "16.0")
 
     set(SYSTEM_LIBS OFF)
 
@@ -55,6 +57,13 @@ if(${TARGET_PLATFORM} STREQUAL "ios")
 
     # Support iPhone (1) and iPad (2) Destinations
     set(CMAKE_XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2")
+
+    # Suppress libtool "has no symbols" warning for object files with no exported symbols
+    set(CMAKE_XCODE_ATTRIBUTE_OTHER_LIBTOOLFLAGS "-no_warning_for_no_symbols")
+    set(CMAKE_STATIC_LINKER_FLAGS "-no_warning_for_no_symbols")
+
+    # Use -fno-common to prevent ld section __DATA,__common alignment reduction warnings, and suppress harmless 64-to-32 truncation in bundled libs
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-common -Wno-deprecated-declarations -Wno-shorten-64-to-32")
 endif()
 
 
@@ -804,7 +813,7 @@ if(${TARGET_PLATFORM} STREQUAL "ios")
         XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY 1,2
         XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.github.bvschaik.julius"
     )
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum OS X deployment version" FORCE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "16.0" CACHE STRING "Minimum OS X deployment version" FORCE)
     set_source_files_properties(${PROJECT_SOURCE_DIR}/res/ios/Assets.xcassets PROPERTIES
         MACOSX_PACKAGE_LOCATION Resources)
 endif()
