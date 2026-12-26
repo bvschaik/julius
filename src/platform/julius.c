@@ -89,8 +89,10 @@ static FILE *log_file = 0;
 
 static void write_log(void *userdata, int category, SDL_LogPriority priority, const char *message)
 {
+#ifdef __IPHONEOS__
     fprintf(stderr, "[JULIUS] %s\n", message);
     fflush(stderr);
+#endif
     if (log_file) {
         if (priority == SDL_LOG_PRIORITY_ERROR) {
             fwrite("ERROR: ", sizeof(char), 7, log_file);
@@ -421,9 +423,6 @@ static int init_sdl(void)
 #if SDL_VERSION_ATLEAST(2, 0, 2)
     SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
 #endif
-
-    // Force landscape orientations on mobile platforms
-    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 
     if (SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_JOYSTICK) != 0) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Could not initialize SDL: %s", SDL_GetError());

@@ -207,10 +207,6 @@ set(ZLIB_FILES
     ext/zlib/trees.c
     ext/zlib/zutil.c
 )
-set_source_files_properties(
-    ${ZLIB_FILES}
-    PROPERTIES COMPILE_FLAGS "-Wno-shorten-64-to-32"
-)
 
 set(PLATFORM_FILES
     ${PROJECT_SOURCE_DIR}/src/platform/arguments.c

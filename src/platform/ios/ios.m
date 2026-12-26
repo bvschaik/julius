@@ -96,23 +96,10 @@ static UIWindow *g_sdlUIWindow = nil;
         g_activeSceneDelegate = self;
         NSLog(@"[JULIUS] JuliusSceneDelegate willConnectToSession: %@", g_activeWindowScene);
 
-        if (@available(iOS 16.0, *)) {
-            UIWindowSceneGeometryPreferencesIOS *preferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:UIInterfaceOrientationMaskLandscape];
-            [windowScene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError * _Nonnull error) {
-                NSLog(@"[JULIUS] Error requesting landscape orientation: %@", error);
-            }];
-        }
-
         if (g_sdlUIWindow) {
             NSLog(@"[JULIUS] Attaching saved g_sdlUIWindow %p to windowScene %p", g_sdlUIWindow, g_activeWindowScene);
             g_sdlUIWindow.windowScene = g_activeWindowScene;
-            CGRect bounds = g_activeWindowScene.coordinateSpace.bounds;
-            if (bounds.size.width < bounds.size.height) {
-                CGFloat t = bounds.size.width;
-                bounds.size.width = bounds.size.height;
-                bounds.size.height = t;
-            }
-            g_sdlUIWindow.frame = bounds;
+            g_sdlUIWindow.frame = g_activeWindowScene.coordinateSpace.bounds;
             self.window = g_sdlUIWindow;
             [g_sdlUIWindow makeKeyAndVisible];
             if (g_sdlUIWindow.rootViewController) {
@@ -127,22 +114,12 @@ static UIWindow *g_sdlUIWindow = nil;
         UIWindowScene *windowScene = (UIWindowScene *)scene;
         g_activeWindowScene = windowScene;
         g_activeSceneDelegate = self;
-        if (@available(iOS 16.0, *)) {
-            UIWindowSceneGeometryPreferencesIOS *preferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:UIInterfaceOrientationMaskLandscape];
-            [windowScene requestGeometryUpdateWithPreferences:preferences errorHandler:nil];
-        }
         if (g_sdlUIWindow) {
             if (g_sdlUIWindow.windowScene == nil) {
                 NSLog(@"[JULIUS] sceneDidBecomeActive attaching g_sdlUIWindow %p to windowScene %p", g_sdlUIWindow, g_activeWindowScene);
                 g_sdlUIWindow.windowScene = g_activeWindowScene;
             }
-            CGRect bounds = g_activeWindowScene.coordinateSpace.bounds;
-            if (bounds.size.width < bounds.size.height) {
-                CGFloat t = bounds.size.width;
-                bounds.size.width = bounds.size.height;
-                bounds.size.height = t;
-            }
-            g_sdlUIWindow.frame = bounds;
+            g_sdlUIWindow.frame = g_activeWindowScene.coordinateSpace.bounds;
             self.window = g_sdlUIWindow;
             [g_sdlUIWindow makeKeyAndVisible];
             if (g_sdlUIWindow.rootViewController) {
@@ -166,6 +143,9 @@ static UIWindow *g_sdlUIWindow = nil;
 }
 
 - (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(UIWindow *)window {
+    if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        return UIInterfaceOrientationMaskAll;
+    }
     return UIInterfaceOrientationMaskLandscape;
 }
 
@@ -206,27 +186,12 @@ static BOOL g_isInSceneInit = NO;
         if (self) {
             CGRect bounds = g_activeWindowScene.coordinateSpace.bounds;
             if (bounds.size.width > 0 && bounds.size.height > 0) {
-                if (bounds.size.width < bounds.size.height) {
-                    CGFloat t = bounds.size.width;
-                    bounds.size.width = bounds.size.height;
-                    bounds.size.height = t;
-                }
                 self.frame = bounds;
             } else {
-                if (frame.size.width < frame.size.height) {
-                    CGFloat t = frame.size.width;
-                    frame.size.width = frame.size.height;
-                    frame.size.height = t;
-                }
                 self.frame = frame;
             }
         }
         return self;
-    }
-    if (frame.size.width < frame.size.height) {
-        CGFloat t = frame.size.width;
-        frame.size.width = frame.size.height;
-        frame.size.height = t;
     }
     return [self julius_initWithFrame:frame];
 }
@@ -263,20 +228,7 @@ void ios_attach_window_to_scene(SDL_Window *sdlWindow) {
             NSLog(@"[JULIUS] ios_attach_window_to_scene: uiwin=%p, scene=%p", uiwin, g_activeWindowScene);
             if (g_activeWindowScene) {
                 uiwin.windowScene = g_activeWindowScene;
-                CGRect bounds = g_activeWindowScene.coordinateSpace.bounds;
-                if (bounds.size.width < bounds.size.height) {
-                    CGFloat t = bounds.size.width;
-                    bounds.size.width = bounds.size.height;
-                    bounds.size.height = t;
-                }
-                uiwin.frame = bounds;
-
-                if (@available(iOS 16.0, *)) {
-                    UIWindowSceneGeometryPreferencesIOS *preferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:UIInterfaceOrientationMaskLandscape];
-                    [g_activeWindowScene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError * _Nonnull error) {
-                        NSLog(@"[JULIUS] ios_attach_window_to_scene geometry error: %@", error);
-                    }];
-                }
+                uiwin.frame = g_activeWindowScene.coordinateSpace.bounds;
             }
             if (g_activeSceneDelegate) {
                 g_activeSceneDelegate.window = uiwin;
