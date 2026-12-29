@@ -4,7 +4,6 @@
 #include "game/settings.h"
 #include "platform/file_manager.h"
 #include "platform/platform.h"
-#include "platform/vita/vita.h"
 
 #include "SDL.h"
 #include "SDL_mixer.h"
@@ -122,16 +121,12 @@ void sound_device_close(void)
 static Mix_Chunk *load_chunk(const char *filename)
 {
     if (filename[0]) {
-#if defined(__vita__) || defined(__ANDROID__)
         FILE *fp = platform_file_manager_open_file(filename, "rb");
         if (!fp) {
             return NULL;
         }
         SDL_RWops *sdl_fp = SDL_RWFromFP(fp, SDL_TRUE);
         return Mix_LoadWAV_RW(sdl_fp, 1);
-#else
-        return Mix_LoadWAV(filename);
-#endif
     } else {
         return NULL;
     }
@@ -188,6 +183,7 @@ static void load_music_for_vita(const char *filename)
         vita_music_data.buffer = 0;
     }
     strncpy(vita_music_data.filename, filename, FILE_NAME_MAX - 1);
+    vita_music_data.filename[FILE_NAME_MAX - 1] = 0;
     FILE* fp = platform_file_manager_open_file(filename, "rb");
     if (!fp) {
         return;
@@ -213,18 +209,15 @@ int sound_device_play_music(const char *filename, int volume_pct)
         if (!vita_music_data.buffer) {
             return 0;
         }
-        SDL_RWops *sdl_music = SDL_RWFromMem(vita_music_data.buffer, vita_music_data.size);
-        data.music = Mix_LoadMUSType_RW(sdl_music, file_has_extension(filename, "mp3") ? MUS_MP3 : MUS_WAV, SDL_TRUE);
-#elif defined(__ANDROID__)
+        SDL_RWops *sdl_rw = SDL_RWFromMem(vita_music_data.buffer, vita_music_data.size);
+#else
         FILE *fp = platform_file_manager_open_file(filename, "rb");
         if (!fp) {
             return 0;
         }
-        SDL_RWops *sdl_fp = SDL_RWFromFP(fp, SDL_TRUE);
-        data.music = Mix_LoadMUSType_RW(sdl_fp, file_has_extension(filename, "mp3") ? MUS_MP3 : MUS_WAV, SDL_TRUE);
-#else
-        data.music = Mix_LoadMUS(filename);
+        SDL_RWops *sdl_rw = SDL_RWFromFP(fp, SDL_TRUE);
 #endif
+        data.music = Mix_LoadMUS_RW(sdl_rw, SDL_TRUE);
         if (!data.music) {
             SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
                 "Error opening music file '%s'. Reason: %s", filename, Mix_GetError());
