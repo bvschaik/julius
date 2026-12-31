@@ -1,6 +1,6 @@
 # iOS & iPadOS Instructions
 
-Julius supports iOS and iPadOS (iOS 16.0 or later), including iPad fullscreen landscape lock.
+Julius supports iOS and iPadOS (iOS 16.0 or later).
 
 ## Prerequisites
 

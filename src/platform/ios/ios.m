@@ -9,23 +9,62 @@
 
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-#define GAME_PATH_MAX 300
+#import <objc/runtime.h>
+
+#define GAME_PATH_MAX 1024
 static int has_directory;
 static char path[GAME_PATH_MAX];
 static UIWindow *window = nil;
-static UIWindow *alertwindow = nil;
 static GameDataPickerController *pickerController = nil;
+
+@interface JuliusSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property (strong, nonatomic) UIWindow *window;
+@end
+
+static JuliusSceneDelegate *g_activeSceneDelegate = nil;
+static UIWindowScene *g_activeWindowScene = nil;
+static UIWindow *g_sdlUIWindow = nil;
+
+static UIWindowScene *find_active_window_scene(void) {
+    if (g_activeWindowScene) {
+        return g_activeWindowScene;
+    }
+    UIWindowScene *fallback = nil;
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            UIWindowScene *ws = (UIWindowScene *)scene;
+            if (ws.activationState == UISceneActivationStateForegroundActive) {
+                return ws;
+            }
+            if (!fallback) {
+                fallback = ws;
+            }
+        }
+    }
+    return fallback;
+}
 
 void c3_path_chosen(char *new_path) {
     snprintf(path, GAME_PATH_MAX, "%s", new_path);
     has_directory = 1;
 }
 
+static BOOL dir_has_c3_data(NSURL *dir) {
+    NSArray<NSString *> *contents = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir.path error:nil];
+    for (NSString *name in contents) {
+        NSString *lower = name.lowercaseString;
+        if ([lower isEqualToString:@"c3.eng"] || [lower isEqualToString:@"c3_mm.eng"]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 const char *ios_get_base_path(void) {
     NSURL *documentsDirectory = [[[NSFileManager defaultManager] URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask] lastObject];
     NSURL *c3Directory = [documentsDirectory URLByAppendingPathComponent:@"C3" isDirectory:YES];
     
-    if ([[NSFileManager defaultManager] fileExistsAtPath:c3Directory.path]) {
+    if (dir_has_c3_data(c3Directory)) {
         [c3Directory.path getFileSystemRepresentation:path maxLength:GAME_PATH_MAX];
     } else {
         [documentsDirectory.path getFileSystemRepresentation:path maxLength:GAME_PATH_MAX];
@@ -36,56 +75,69 @@ const char *ios_get_base_path(void) {
 
 const char *ios_show_c3_path_dialog(int again)
 {
+    if (again) {
+        // Remove invalid copied C3 directory if the previous selection copied into Documents/C3
+        NSURL *documentsDirectory = [[[NSFileManager defaultManager] URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask] lastObject];
+        NSURL *c3Directory = [documentsDirectory URLByAppendingPathComponent:@"C3" isDirectory:YES];
+        NSString *prevPath = [NSString stringWithUTF8String:path];
+        if (prevPath.length > 0 && [prevPath.stringByStandardizingPath isEqualToString:c3Directory.path.stringByStandardizingPath]) {
+            [[NSFileManager defaultManager] removeItemAtURL:c3Directory error:nil];
+        }
+    }
+
+    has_directory = 0;
+    path[0] = '\0';
+
+    // Wait for UIKit to connect the UIWindowScene before creating the dialog window.
+    // On cold launch, SDL_main's postFinishLaunch can run before scene:willConnectToSession:.
+    UIWindowScene *activeScene = find_active_window_scene();
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:5.0];
+    while (!activeScene && [deadline timeIntervalSinceNow] > 0) {
+        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+        activeScene = find_active_window_scene();
+    }
+
     if (window == nil) {
-        UIWindowScene *activeScene = nil;
-        for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
-            if ([scene isKindOfClass:[UIWindowScene class]] && scene.activationState == UISceneActivationStateForegroundActive) {
-                activeScene = (UIWindowScene *)scene;
-                break;
-            }
-        }
-        if (!activeScene) {
-            for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
-                if ([scene isKindOfClass:[UIWindowScene class]]) {
-                    activeScene = (UIWindowScene *)scene;
-                    break;
-                }
-            }
-        }
         if (activeScene) {
             window = [[UIWindow alloc] initWithWindowScene:activeScene];
+            window.frame = activeScene.coordinateSpace.bounds;
         } else {
             window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
         }
         window.rootViewController = [UIViewController new];
         window.windowLevel = UIWindowLevelAlert;
-
-        [window makeKeyAndVisible];
+    } else if (activeScene && window.windowScene != activeScene) {
+        window.windowScene = activeScene;
+        window.frame = activeScene.coordinateSpace.bounds;
     }
+
+    window.hidden = NO;
+    if (g_activeSceneDelegate && !g_sdlUIWindow) {
+        g_activeSceneDelegate.window = window;
+    }
+    [window makeKeyAndVisible];
     
     pickerController = [[GameDataPickerController alloc] initWithWindow: window];
-    [pickerController showInstructions];
+    if (again) {
+        [pickerController showDocumentPicker];
+    } else {
+        [pickerController showInstructions];
+    }
     
     while (!has_directory) {
-        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:5.0]];
+        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
     }
 
     if (window) {
         window.hidden = YES;
+        if (g_activeSceneDelegate && g_activeSceneDelegate.window == window) {
+            g_activeSceneDelegate.window = nil;
+        }
     }
+    pickerController = nil;
     
     return path;
 }
-
-#import <objc/runtime.h>
-
-@interface JuliusSceneDelegate : UIResponder <UIWindowSceneDelegate>
-@property (strong, nonatomic) UIWindow *window;
-@end
-
-static JuliusSceneDelegate *g_activeSceneDelegate = nil;
-static UIWindowScene *g_activeWindowScene = nil;
-static UIWindow *g_sdlUIWindow = nil;
 
 @implementation JuliusSceneDelegate
 
@@ -96,14 +148,15 @@ static UIWindow *g_sdlUIWindow = nil;
         g_activeSceneDelegate = self;
         NSLog(@"[JULIUS] JuliusSceneDelegate willConnectToSession: %@", g_activeWindowScene);
 
-        if (g_sdlUIWindow) {
-            NSLog(@"[JULIUS] Attaching saved g_sdlUIWindow %p to windowScene %p", g_sdlUIWindow, g_activeWindowScene);
-            g_sdlUIWindow.windowScene = g_activeWindowScene;
-            g_sdlUIWindow.frame = g_activeWindowScene.coordinateSpace.bounds;
-            self.window = g_sdlUIWindow;
-            [g_sdlUIWindow makeKeyAndVisible];
-            if (g_sdlUIWindow.rootViewController) {
-                [g_sdlUIWindow.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+        UIWindow *targetWindow = g_sdlUIWindow ? g_sdlUIWindow : ((window && !window.hidden) ? window : nil);
+        if (targetWindow) {
+            NSLog(@"[JULIUS] Attaching saved window %p to windowScene %p", targetWindow, g_activeWindowScene);
+            targetWindow.windowScene = g_activeWindowScene;
+            targetWindow.frame = g_activeWindowScene.coordinateSpace.bounds;
+            self.window = targetWindow;
+            [targetWindow makeKeyAndVisible];
+            if (targetWindow.rootViewController) {
+                [targetWindow.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
             }
         }
     }
@@ -114,16 +167,17 @@ static UIWindow *g_sdlUIWindow = nil;
         UIWindowScene *windowScene = (UIWindowScene *)scene;
         g_activeWindowScene = windowScene;
         g_activeSceneDelegate = self;
-        if (g_sdlUIWindow) {
-            if (g_sdlUIWindow.windowScene == nil) {
-                NSLog(@"[JULIUS] sceneDidBecomeActive attaching g_sdlUIWindow %p to windowScene %p", g_sdlUIWindow, g_activeWindowScene);
-                g_sdlUIWindow.windowScene = g_activeWindowScene;
+        UIWindow *targetWindow = g_sdlUIWindow ? g_sdlUIWindow : ((window && !window.hidden) ? window : nil);
+        if (targetWindow) {
+            if (targetWindow.windowScene == nil) {
+                NSLog(@"[JULIUS] sceneDidBecomeActive attaching window %p to windowScene %p", targetWindow, g_activeWindowScene);
+                targetWindow.windowScene = g_activeWindowScene;
             }
-            g_sdlUIWindow.frame = g_activeWindowScene.coordinateSpace.bounds;
-            self.window = g_sdlUIWindow;
-            [g_sdlUIWindow makeKeyAndVisible];
-            if (g_sdlUIWindow.rootViewController) {
-                [g_sdlUIWindow.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+            targetWindow.frame = g_activeWindowScene.coordinateSpace.bounds;
+            self.window = targetWindow;
+            [targetWindow makeKeyAndVisible];
+            if (targetWindow.rootViewController) {
+                [targetWindow.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
             }
         }
     }
