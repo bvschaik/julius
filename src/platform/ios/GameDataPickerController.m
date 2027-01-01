@@ -50,44 +50,73 @@
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     
     NSURL *importDirectory = urls.firstObject;
-    [importDirectory startAccessingSecurityScopedResource];
-    
-    NSURL *gameDataDirectory = [[[[NSFileManager defaultManager] URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask] lastObject] URLByAppendingPathComponent:@"C3" isDirectory:YES];
-    
-    NSError *error = nil;
-    BOOL success = false;
-    success = [[NSFileManager defaultManager] copyItemAtPath:importDirectory.path toPath:gameDataDirectory.path error:&error];
-    
-    if(success) {
-        NSLog(@"Files copied to: %@", gameDataDirectory);
-    } else {
-        NSLog(@"Error copying data files: %@", error);
-        
-        // Something has gone horribly wrong.
-        UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"Error"
-                                       message:[NSString stringWithFormat:@"Could not copy data files. \nReason: %@", error]
-                                       preferredStyle:UIAlertControllerStyleAlert];
-         
-        UIAlertAction* defaultAction = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault
-                                                              handler:^(UIAlertAction * action) {
+    if (!importDirectory) {
+        dispatch_async(dispatch_get_main_queue(), ^{
             [self showInstructions];
-        }];
-         
-        [alert addAction:defaultAction];
-        [self.window.rootViewController presentViewController:alert animated:YES completion:nil];
-        
+        });
         return;
     }
-    
-    [importDirectory stopAccessingSecurityScopedResource];
-    
-    char path[300];
-    [gameDataDirectory.path getFileSystemRepresentation:path maxLength:300];
-    c3_path_chosen(path);
+
+    BOOL accessing = [importDirectory startAccessingSecurityScopedResource];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSURL *documentsDirectory = [[fm URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask] lastObject];
+    NSURL *gameDataDirectory = [documentsDirectory URLByAppendingPathComponent:@"C3" isDirectory:YES];
+
+    NSString *resolvedImport = importDirectory.URLByResolvingSymlinksInPath.path.stringByStandardizingPath;
+    NSString *resolvedDocs = documentsDirectory.URLByResolvingSymlinksInPath.path.stringByStandardizingPath;
+    NSString *resolvedC3 = gameDataDirectory.URLByResolvingSymlinksInPath.path.stringByStandardizingPath;
+
+    NSURL *chosenDirectory = gameDataDirectory;
+    NSError *error = nil;
+    BOOL success = YES;
+
+    @try {
+        if ([resolvedImport isEqualToString:resolvedDocs] || [resolvedImport isEqualToString:resolvedC3]) {
+            // Avoid copying Julius's own Documents (or Documents/C3) folder into itself.
+            chosenDirectory = importDirectory;
+        } else {
+            if ([fm fileExistsAtPath:gameDataDirectory.path]) {
+                [fm removeItemAtURL:gameDataDirectory error:&error];
+            }
+            if (!error) {
+                success = [fm copyItemAtURL:importDirectory toURL:gameDataDirectory error:&error];
+            } else {
+                success = NO;
+            }
+        }
+    } @finally {
+        if (accessing) {
+            [importDirectory stopAccessingSecurityScopedResource];
+        }
+    }
+
+    if (success) {
+        NSLog(@"Using game data directory: %@", chosenDirectory);
+        char path[1024];
+        [chosenDirectory.path getFileSystemRepresentation:path maxLength:sizeof(path)];
+        c3_path_chosen(path);
+    } else {
+        NSLog(@"Error copying data files: %@", error);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Error"
+                                           message:[NSString stringWithFormat:@"Could not copy data files.\nReason: %@", error.localizedDescription ?: error]
+                                           preferredStyle:UIAlertControllerStyleAlert];
+
+            UIAlertAction *defaultAction = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault
+                                                                  handler:^(UIAlertAction *action) {
+                [self showInstructions];
+            }];
+
+            [alert addAction:defaultAction];
+            [self.window.rootViewController presentViewController:alert animated:YES completion:nil];
+        });
+    }
 }
 
 - (void) documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
-    [self showInstructions];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self showInstructions];
+    });
 }
 
 @end
